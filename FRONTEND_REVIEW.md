@@ -4,7 +4,6 @@ Reviewed 2026-12-22 against commit `34bb5ce`. Line numbers refer to that commit.
 
 **Status (2026-12-22):** everything is done except these:
 
-- **B1, backend part:** planned in [`backend/CALLSIGN_PLAN.md`](backend/CALLSIGN_PLAN.md)
 - **P1:** needs profiling in a browser before choosing an approach
 - **C4:** test data kept for now
 
@@ -18,7 +17,7 @@ Effort: S = a few lines, M = one focused change, L = needs design.
 
 | ID | Finding | Priority | Effort | Status |
 | --- | --- | --- | --- | --- |
-| [B1](#b1-wrong-callsigns-after-a-pilot-reconnects) | Wrong callsigns after a pilot reconnects | High | S | Frontend done, backend planned |
+| [B1](#b1-wrong-callsigns-after-a-pilot-reconnects) | Wrong callsigns after a pilot reconnects | High | S | Done |
 | [B2](#b2-switching-events-quickly-can-show-the-wrong-one) | Switching events quickly can show the wrong one | High | S | Done |
 | [B3](#b3-load-failures-are-silent) | Load failures are silent | High | M | Done |
 | [B4](#b4-clearing-the-ring-radius-produces-nan) | Clearing the ring radius produces `NaN` | High | S | Done |
@@ -56,7 +55,7 @@ Legacy captures store the callsign on every position and are not affected.
 **Fix**
 
 - **Frontend (done):** `src/utils/captures.ts` reads the callsign from the `fp` key (`{callsign}_{cid}_{revision}`) and applies it to the whole connection, identified by CID and logon time. This also corrects captures already published. In the capture above, no position with a flight plan is wrong any more, and 958 positions without one were corrected too.
-- **Backend (planned):** connections that never file a flight plan can still show the pilot's first callsign, at most 0.6% of positions in that capture. See [`backend/CALLSIGN_PLAN.md`](backend/CALLSIGN_PLAN.md).
+- **Backend (done):** newly collated captures store a callsign that differs from the pilot's first one on each position. In older captures, connections that never file a flight plan can still show the pilot's first callsign, at most 0.6% of positions in that capture. See [`backend/CALLSIGN_PLAN.md`](backend/CALLSIGN_PLAN.md).
 
 ### B2. Switching events quickly can show the wrong one
 
@@ -229,8 +228,7 @@ Made 2026-12-22:
 
 ## Remaining work
 
-1. **B1 (backend):** small, and only helps events collated afterwards
-2. **P1:** profile loading a large event in a browser, then decide
+- **P1:** profile loading a large event in a browser, then decide
 
 ## Appendix: moving to Solid 2.0
 

@@ -58,6 +58,8 @@ interface PilotDynamic {
   transponder: string;
   heading: number;
   fp?: string;
+  // Only when it differs from the PilotStatic callsign; absent in older captures
+  callsign?: string;
   logon_time: string;
   last_updated: string;
 }

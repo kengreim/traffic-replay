@@ -23,6 +23,8 @@ function callsignFromFlightPlanKey(fpKey: string, cid: string): string | undefin
  * `pilots` only has the first callsign seen for each CID, which is wrong once a
  * pilot reconnects under another one. A callsign can't change mid-connection, so
  * one flight plan is enough to identify all of a connection's positions.
+ *
+ * Newer captures store the changed callsign on each position; older ones need this.
  */
 function findConnectionCallsigns(frames: TrafficData): Map<string, string> {
   const callsigns = new Map<string, string>();
@@ -61,7 +63,10 @@ export function normalizeOptimizedFormat(data: OptimizedEventCapture): TrafficDa
         cid: dynamicData.cid as number,
         name: data.pilots[cid]?.name ?? "",
         callsign:
-          connectionCallsigns.get(connectionKey(dynamicData)) ?? data.pilots[cid]?.callsign ?? "",
+          (dynamicData.callsign as string | undefined) ??
+          connectionCallsigns.get(connectionKey(dynamicData)) ??
+          data.pilots[cid]?.callsign ??
+          "",
         latitude: dynamicData.latitude as number,
         longitude: dynamicData.longitude as number,
         altitude: dynamicData.altitude as number,
