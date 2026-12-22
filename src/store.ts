@@ -15,6 +15,7 @@ interface TrafficState {
   sliderIndex: number;
   setTrafficData: (data: TrafficData) => void;
   setTimestamps: (timestamps: string[]) => void;
+  clearTraffic: () => void;
   setSliderIndex: (index: number) => void;
 }
 
@@ -50,15 +51,25 @@ interface PlaybackState {
   stopPlayback: () => void;
 }
 
+export interface LoadError {
+  message: string;
+  canRetry: boolean;
+}
+
 interface EventState {
   eventsMetadata: EventsMetadata;
   currentEventUrl: string;
   isEventDrawerOpen: boolean;
   isEventLoading: boolean;
+  loadError: LoadError | null;
+  // Incremented to load again whatever failed
+  loadAttempt: number;
   setEventsMetadata: (metadata: EventsMetadata) => void;
   setCurrentEventUrl: (url: string) => void;
   setEventDrawerOpen: (open: boolean) => void;
   setEventLoading: (loading: boolean) => void;
+  setLoadError: (error: LoadError | null) => void;
+  retryLoad: () => void;
 }
 
 interface FilterState {
@@ -106,6 +117,7 @@ export const useStore = create<StoreState>()((set) => ({
   sliderIndex: 0,
   setTrafficData: (trafficData: TrafficData) => set({ trafficData }),
   setTimestamps: (timestamps: string[]) => set({ timestamps }),
+  clearTraffic: () => set({ trafficData: {}, timestamps: [], sliderIndex: 0, isPlaying: false }),
   setSliderIndex: (sliderIndex: number) => set({ sliderIndex }),
 
   // Route filter state
@@ -152,10 +164,15 @@ export const useStore = create<StoreState>()((set) => ({
   currentEventUrl: "",
   isEventDrawerOpen: false,
   isEventLoading: false,
+  loadError: null,
+  loadAttempt: 0,
   setEventsMetadata: (eventsMetadata: EventsMetadata) => set({ eventsMetadata }),
   setCurrentEventUrl: (currentEventUrl: string) => set({ currentEventUrl }),
   setEventDrawerOpen: (isEventDrawerOpen: boolean) => set({ isEventDrawerOpen }),
   setEventLoading: (isEventLoading: boolean) => set({ isEventLoading }),
+  setLoadError: (loadError: LoadError | null) => set({ loadError }),
+  retryLoad: () =>
+    set((state: StoreState) => ({ loadError: null, loadAttempt: state.loadAttempt + 1 })),
 
   // Filter state
   hideSlowAircraft: false,

@@ -17,12 +17,20 @@ export function EventAutoLoader() {
   const stopPlayback = useStore((s) => s.stopPlayback);
   const clearRouteFilters = useStore((s) => s.clearRouteFilters);
   const setViewport = useStore((s) => s.setViewport);
+  const clearTraffic = useStore((s) => s.clearTraffic);
+  const setLoadError = useStore((s) => s.setLoadError);
+  const loadAttempt = useStore((s) => s.loadAttempt);
 
   useEffect(() => {
     if (!slug || eventsMetadata.length === 0) return;
 
     const matched = findEventBySlug(eventsMetadata, slug);
-    if (!matched) return;
+    if (!matched) {
+      clearTraffic();
+      setCurrentEventUrl("");
+      setLoadError({ message: "This event could not be found.", canRetry: false });
+      return () => setLoadError(null);
+    }
 
     const previousUrl = useStore.getState().currentEventUrl;
     const isSameEvent =
@@ -57,6 +65,11 @@ export function EventAutoLoader() {
       } catch (error) {
         if (signal.aborted) return;
         console.error("Failed to fetch event data:", error);
+        clearTraffic();
+        // Another part of the same event stays current, so that a retry keeps
+        // the view and route filters
+        setCurrentEventUrl(isSameEvent ? matched.url : "");
+        setLoadError({ message: "This event could not be loaded.", canRetry: true });
       } finally {
         if (!signal.aborted) setEventLoading(false);
       }
@@ -67,13 +80,17 @@ export function EventAutoLoader() {
     return () => {
       controller.abort();
       setEventLoading(false);
+      setLoadError(null);
     };
   }, [
     slug,
     eventsMetadata,
+    loadAttempt,
     clearRouteFilters,
+    clearTraffic,
     setCurrentEventUrl,
     setEventLoading,
+    setLoadError,
     setSliderIndex,
     setTimestamps,
     setTrafficData,

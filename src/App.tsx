@@ -11,6 +11,7 @@ import { getAircraftIcon } from "./utils/icons.ts";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { PlaybackBar } from "./components/PlaybackBar.tsx";
 import { EventDrawer } from "./components/EventDrawer.tsx";
+import { LoadErrorOverlay } from "./components/LoadErrorOverlay.tsx";
 import { EVENTS_METADATA_URL, MAPBOX_ACCESS_TOKEN } from "./consts.ts";
 import { useStore } from "./store";
 
@@ -22,6 +23,8 @@ function App() {
     sliderIndex,
     routeFilters,
     setEventsMetadata,
+    setLoadError,
+    loadAttempt,
     callsign,
     speed,
     altitude,
@@ -43,20 +46,29 @@ function App() {
   }, [rings]);
 
   useEffect(() => {
+    // A retry may be for an event rather than the list
+    if (useStore.getState().eventsMetadata.length > 0) return;
+
+    const controller = new AbortController();
+    const { signal } = controller;
+
     const fetchEventsMetadata = async () => {
       try {
-        const response = await fetch(EVENTS_METADATA_URL);
-        if (response.ok) {
-          const metadata = (await response.json()) as EventsMetadata;
-          setEventsMetadata(metadata);
-        }
+        const response = await fetch(EVENTS_METADATA_URL, { signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status} for ${EVENTS_METADATA_URL}`);
+        const metadata = (await response.json()) as EventsMetadata;
+        setEventsMetadata(metadata);
       } catch (error) {
+        if (signal.aborted) return;
         console.error("Failed to fetch events metadata:", error);
+        setLoadError({ message: "The list of events could not be loaded.", canRetry: true });
       }
     };
 
     fetchEventsMetadata();
-  }, [setEventsMetadata]);
+
+    return () => controller.abort();
+  }, [loadAttempt, setEventsMetadata, setLoadError]);
 
   const currentData = useMemo(
     () => (trafficData as TrafficData)[timestamps[sliderIndex]],
@@ -360,6 +372,7 @@ function App() {
             </div>
           </div>
         )}
+        <LoadErrorOverlay />
         <EventDrawer />
       </div>
       <Outlet />
