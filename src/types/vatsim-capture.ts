@@ -103,7 +103,9 @@ interface PilotData {
 }
 
 // Type guard to check if response is optimized format
-function isOptimizedFormat(data: EventCapture | OptimizedEventCapture): data is OptimizedEventCapture {
+function isOptimizedFormat(
+  data: EventCapture | OptimizedEventCapture,
+): data is OptimizedEventCapture {
   return "frames" in data && "flightPlans" in data && "pilots" in data;
 }
 

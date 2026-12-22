@@ -64,7 +64,6 @@ async function createAtlas(): Promise<void> {
     // Calculate total height needed
     let currentY = 0;
     let currentX = 0;
-    let rowCount = 0;
 
     // Create icon mapping
     const iconMapping: IconMapping = {};
@@ -78,7 +77,6 @@ async function createAtlas(): Promise<void> {
       if (currentX + maxWidth > atlasWidth) {
         currentX = 0;
         currentY += maxHeight;
-        rowCount++;
       }
 
       iconMapping[aircraftType] = {

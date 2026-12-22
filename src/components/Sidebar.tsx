@@ -1,3 +1,4 @@
+import { useShallow } from "zustand/react/shallow";
 import { useMemo, useState } from "react";
 import { StyledCheckbox } from "./ui-core/Checkbox.tsx";
 import { Github, PanelLeftClose, PanelLeftOpen, PlusIcon, X } from "lucide-react";
@@ -10,8 +11,38 @@ interface Route {
   departure: string;
 }
 
+const MAX_RING_RADIUS_NM = 50;
+
+/** Keeps the text as typed, and only applies it once it's a valid radius. */
+function RingRadiusInput() {
+  const ringsDistance = useStore((s) => s.ringsDistance);
+  const setRingsDistance = useStore((s) => s.setRingsDistance);
+  const [text, setText] = useState(String(ringsDistance));
+
+  return (
+    <input
+      id="ring-radius"
+      type="number"
+      min={0}
+      max={MAX_RING_RADIUS_NM}
+      step={0.5}
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        const radius = parseFloat(e.target.value);
+        if (radius >= 0 && radius <= MAX_RING_RADIUS_NM) setRingsDistance(radius);
+      }}
+      onBlur={() => setText(String(ringsDistance))}
+      placeholder="3"
+      className="w-18 rounded-sm border border-neutral-600 p-1 font-mono uppercase focus:bg-slate-700 focus:outline-1 focus:outline-white"
+    />
+  );
+}
+
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
+  const [newArrivalAirport, setNewArrivalAirport] = useState("");
+  const [newDepartureAirport, setNewDepartureAirport] = useState("");
 
   const {
     setEventDrawerOpen,
@@ -29,8 +60,6 @@ export function Sidebar() {
     setDestination,
     rings,
     setRings,
-    ringsDistance,
-    setRingsDistance,
     hideSlowAircraft,
     setHideSlowAircraft,
     historyTrails,
@@ -38,13 +67,36 @@ export function Sidebar() {
     showDisconnected,
     setShowDisconnected,
     routeFilters,
-    newArrivalAirport,
-    setNewArrivalAirport,
-    newDepartureAirport,
-    setNewDepartureAirport,
     addRouteFilter,
     removeRouteFilter,
-  } = useStore();
+  } = useStore(
+    useShallow((s) => ({
+      setEventDrawerOpen: s.setEventDrawerOpen,
+      currentEventUrl: s.currentEventUrl,
+      eventsMetadata: s.eventsMetadata,
+      callsign: s.callsign,
+      setCallsign: s.setCallsign,
+      speed: s.speed,
+      setSpeed: s.setSpeed,
+      altitude: s.altitude,
+      setAltitude: s.setAltitude,
+      departure: s.departure,
+      setDeparture: s.setDeparture,
+      destination: s.destination,
+      setDestination: s.setDestination,
+      rings: s.rings,
+      setRings: s.setRings,
+      hideSlowAircraft: s.hideSlowAircraft,
+      setHideSlowAircraft: s.setHideSlowAircraft,
+      historyTrails: s.historyTrails,
+      setHistoryTrails: s.setHistoryTrails,
+      showDisconnected: s.showDisconnected,
+      setShowDisconnected: s.setShowDisconnected,
+      routeFilters: s.routeFilters,
+      addRouteFilter: s.addRouteFilter,
+      removeRouteFilter: s.removeRouteFilter,
+    })),
+  );
 
   const currentEvent = useMemo(() => {
     if (!currentEventUrl) return null;
@@ -60,6 +112,8 @@ export function Sidebar() {
         departure: newDepartureAirport.toUpperCase(),
       };
       addRouteFilter(filter);
+      setNewArrivalAirport("");
+      setNewDepartureAirport("");
     }
   };
 
@@ -179,17 +233,8 @@ export function Sidebar() {
               />
               {rings && (
                 <div className="flex items-center space-x-3">
-                  <input
-                    type="number"
-                    min={0}
-                    max={50}
-                    step={0.5}
-                    value={ringsDistance}
-                    onChange={(e) => setRingsDistance(parseFloat(e.target.value))}
-                    placeholder="3"
-                    className="w-18 rounded-sm border border-neutral-600 p-1 font-mono uppercase focus:bg-slate-700 focus:outline-1 focus:outline-white"
-                  />
-                  <p>Radius (nm)</p>
+                  <RingRadiusInput />
+                  <label htmlFor="ring-radius">Radius (nm)</label>
                 </div>
               )}
             </div>
@@ -245,8 +290,11 @@ export function Sidebar() {
                 style={{ marginBottom: "10px" }}
               >
                 <div className="flex flex-col space-y-2">
-                  <label className="text-sm text-neutral-300">Departure</label>
+                  <label htmlFor="route-departure" className="text-sm text-neutral-300">
+                    Departure
+                  </label>
                   <input
+                    id="route-departure"
                     type="text"
                     value={newDepartureAirport}
                     onChange={(e) => setNewDepartureAirport(e.target.value)}
@@ -256,8 +304,11 @@ export function Sidebar() {
                   />
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <label className="text-sm text-neutral-300">Arrival</label>
+                  <label htmlFor="route-arrival" className="text-sm text-neutral-300">
+                    Arrival
+                  </label>
                   <input
+                    id="route-arrival"
                     type="text"
                     value={newArrivalAirport}
                     onChange={(e) => setNewArrivalAirport(e.target.value)}
@@ -269,12 +320,13 @@ export function Sidebar() {
 
                 <button
                   type="submit"
+                  aria-label="Add route filter"
                   className="flex h-8 w-8 cursor-pointer items-center rounded bg-sky-600 p-1 transition-colors hover:bg-sky-500"
                 >
                   <PlusIcon />
                 </button>
               </form>
-              <div className="text-sm italic text-neutral-300">
+              <div className="text-sm text-neutral-300 italic">
                 Use * as a wildcard for any airport
               </div>
               <div className="mt-4 flex flex-col space-y-2">
@@ -289,6 +341,8 @@ export function Sidebar() {
                       <span className="w-9">{route.arrival}</span>
                     </p>
                     <button
+                      type="button"
+                      aria-label={`Remove filter ${route.departure} to ${route.arrival}`}
                       onClick={() => handleRemoveRouteFilter(route)}
                       className="cursor-pointer pr-1"
                     >

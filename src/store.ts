@@ -15,15 +15,13 @@ interface TrafficState {
   sliderIndex: number;
   setTrafficData: (data: TrafficData) => void;
   setTimestamps: (timestamps: string[]) => void;
+  clearTraffic: () => void;
   setSliderIndex: (index: number) => void;
+  stepSlider: (step: 1 | -1) => void;
 }
 
 interface RouteFilterState {
   routeFilters: { arrival: string; departure: string }[];
-  newArrivalAirport: string;
-  newDepartureAirport: string;
-  setNewArrivalAirport: (airport: string) => void;
-  setNewDepartureAirport: (airport: string) => void;
   addRouteFilter: (filter: { arrival: string; departure: string }) => void;
   removeRouteFilter: (filter: { arrival: string; departure: string }) => void;
   clearRouteFilters: () => void;
@@ -46,8 +44,14 @@ interface PlaybackState {
   isPlaying: boolean;
   playbackSpeed: number;
   togglePlayback: () => void;
+  advancePlayback: () => void;
   setPlaybackSpeed: (speed: number) => void;
   stopPlayback: () => void;
+}
+
+export interface LoadError {
+  message: string;
+  canRetry: boolean;
 }
 
 interface EventState {
@@ -55,10 +59,15 @@ interface EventState {
   currentEventUrl: string;
   isEventDrawerOpen: boolean;
   isEventLoading: boolean;
+  loadError: LoadError | null;
+  // Incremented to load again whatever failed
+  loadAttempt: number;
   setEventsMetadata: (metadata: EventsMetadata) => void;
   setCurrentEventUrl: (url: string) => void;
   setEventDrawerOpen: (open: boolean) => void;
   setEventLoading: (loading: boolean) => void;
+  setLoadError: (error: LoadError | null) => void;
+  retryLoad: () => void;
 }
 
 interface FilterState {
@@ -95,7 +104,10 @@ const sameRouteFilter = (
   b: { arrival: string; departure: string },
 ) => a.arrival === b.arrival && a.departure === b.departure;
 
-export const useStore = create<StoreState>()((set) => ({
+export const isAtEnd = (state: Pick<TrafficState, "sliderIndex" | "timestamps">) =>
+  state.sliderIndex >= state.timestamps.length - 1;
+
+export const useStore = create<StoreState>()((set, get) => ({
   // Viewport state
   viewport: DEFAULT_VIEWPORT,
   setViewport: (viewport: MapViewState) => set({ viewport }),
@@ -106,21 +118,20 @@ export const useStore = create<StoreState>()((set) => ({
   sliderIndex: 0,
   setTrafficData: (trafficData: TrafficData) => set({ trafficData }),
   setTimestamps: (timestamps: string[]) => set({ timestamps }),
+  clearTraffic: () => set({ trafficData: {}, timestamps: [], sliderIndex: 0, isPlaying: false }),
   setSliderIndex: (sliderIndex: number) => set({ sliderIndex }),
+  stepSlider: (step: 1 | -1) =>
+    set((state: StoreState) => ({
+      sliderIndex: Math.max(0, Math.min(state.sliderIndex + step, state.timestamps.length - 1)),
+    })),
 
   // Route filter state
   routeFilters: [],
-  newArrivalAirport: "",
-  newDepartureAirport: "",
-  setNewArrivalAirport: (newArrivalAirport: string) => set({ newArrivalAirport }),
-  setNewDepartureAirport: (newDepartureAirport: string) => set({ newDepartureAirport }),
   addRouteFilter: (filter: { arrival: string; departure: string }) =>
     set((state: StoreState) => ({
       routeFilters: state.routeFilters.some((r) => sameRouteFilter(r, filter))
         ? state.routeFilters
         : [...state.routeFilters, filter],
-      newArrivalAirport: "",
-      newDepartureAirport: "",
     })),
   removeRouteFilter: (filter: { arrival: string; departure: string }) =>
     set((state: StoreState) => ({
@@ -143,7 +154,16 @@ export const useStore = create<StoreState>()((set) => ({
   // Playback state
   isPlaying: false,
   playbackSpeed: 1,
-  togglePlayback: () => set((state: StoreState) => ({ isPlaying: !state.isPlaying })),
+  // Playing from the last frame starts over
+  togglePlayback: () =>
+    set((state: StoreState) => ({
+      isPlaying: !state.isPlaying,
+      sliderIndex: !state.isPlaying && isAtEnd(state) ? 0 : state.sliderIndex,
+    })),
+  advancePlayback: () => {
+    get().stepSlider(1);
+    if (isAtEnd(get())) set({ isPlaying: false });
+  },
   stopPlayback: () => set({ isPlaying: false }),
   setPlaybackSpeed: (playbackSpeed: number) => set({ playbackSpeed }),
 
@@ -152,10 +172,15 @@ export const useStore = create<StoreState>()((set) => ({
   currentEventUrl: "",
   isEventDrawerOpen: false,
   isEventLoading: false,
+  loadError: null,
+  loadAttempt: 0,
   setEventsMetadata: (eventsMetadata: EventsMetadata) => set({ eventsMetadata }),
   setCurrentEventUrl: (currentEventUrl: string) => set({ currentEventUrl }),
   setEventDrawerOpen: (isEventDrawerOpen: boolean) => set({ isEventDrawerOpen }),
   setEventLoading: (isEventLoading: boolean) => set({ isEventLoading }),
+  setLoadError: (loadError: LoadError | null) => set({ loadError }),
+  retryLoad: () =>
+    set((state: StoreState) => ({ loadError: null, loadAttempt: state.loadAttempt + 1 })),
 
   // Filter state
   hideSlowAircraft: false,
