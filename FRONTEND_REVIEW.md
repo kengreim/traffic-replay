@@ -1,6 +1,8 @@
 # Frontend Review: Findings and Reference
 
-Reviewed 2026-12-22 against commit `34bb5ce`. Line numbers refer to that commit. Nothing here has been implemented yet.
+Reviewed 2026-12-22 against commit `34bb5ce`. Line numbers refer to that commit.
+
+**Status:** the frontend part of B1 is done. Everything else is still to do.
 
 **How this was checked:** by reading the code, running a clean install, `tsc -b` and `vite build` (all pass), and measuring real captures in Node. The app was not run in a browser, so UI behavior is inferred from the code.
 
@@ -10,11 +12,11 @@ Effort: S = a few lines, M = one focused change, L = needs design.
 
 | ID | Finding | Priority | Effort |
 | --- | --- | --- | --- |
-| [B1](#b1-wrong-callsigns-after-a-pilot-reconnects) | Wrong callsigns after a pilot reconnects | High | S (frontend), M (backend) |
+| [B1](#b1-wrong-callsigns-after-a-pilot-reconnects) | Wrong callsigns after a pilot reconnects | Frontend done, backend planned | S |
 | [B2](#b2-switching-events-quickly-can-show-the-wrong-one) | Switching events quickly can show the wrong one | High | S |
 | [B3](#b3-load-failures-are-silent) | Load failures are silent | High | M |
 | [B4](#b4-clearing-the-ring-radius-produces-nan) | Clearing the ring radius produces `NaN` | High | S |
-| [B5](#b5-aircraft-without-a-flight-plan-are-never-shown) | Aircraft without a flight plan are never shown | Decision | S |
+| [B5](#b5-aircraft-without-a-flight-plan-are-never-shown) | Aircraft without a flight plan are never shown | High | S |
 | [U1](#u1-checkbox-text-is-not-clickable) | Checkbox text is not clickable | High | S |
 | [U2](#u2-controls-cannot-be-used-from-the-keyboard) | Controls cannot be used from the keyboard | High | M |
 | [U3](#u3-time-slider-is-announced-as-volume) | Time slider is announced as "Volume" | High | S |
@@ -47,8 +49,8 @@ Legacy captures store the callsign on every position and are not affected.
 
 **Fix**
 
-- **Frontend:** the `fp` key has the form `{callsign}_{cid}_{revision}`. Take the callsign from it when present and fall back to `pilots[cid].callsign`. This also corrects captures already published.
-- **Backend:** positions without a flight plan have no key to read. Correcting those means recording the callsign per connection or per position, and re-collating any old captures that matter.
+- **Frontend (done):** `src/utils/captures.ts` reads the callsign from the `fp` key (`{callsign}_{cid}_{revision}`) and applies it to the whole connection, identified by CID and logon time. This also corrects captures already published. In the capture above, no position with a flight plan is wrong any more, and 958 positions without one were corrected too.
+- **Backend (planned):** connections that never file a flight plan can still show the pilot's first callsign, at most 0.6% of positions in that capture. See [`backend/CALLSIGN_PLAN.md`](backend/CALLSIGN_PLAN.md).
 
 ### B2. Switching events quickly can show the wrong one
 
@@ -73,7 +75,7 @@ These cases show the user nothing:
 
 After a failed switch, the previous event's traffic stays on the map under the new URL.
 
-**Fix:** add an error value to the store and show it where the loading overlay appears, with a retry button. Show a "not found" message for unknown slugs, but only once the event list has loaded. Decide whether a failed switch clears the old traffic; clearing it is recommended.
+**Fix:** add an error value to the store and show it where the loading overlay appears, with a retry button. Show a "not found" message for unknown slugs, but only once the event list has loaded. A failed switch also clears the old traffic (decided 2026-12-22).
 
 ### B4. Clearing the ring radius produces `NaN`
 
@@ -89,12 +91,9 @@ After a failed switch, the previous event's traffic stays on the map under the n
 
 `filteredData` drops every position without a flight plan, even when no route filter is set. That was 2.5% and 2.7% of positions in the two captures measured. Trails treat the same aircraft as visible when there are no filters (`App.tsx:186`), so a trail can appear with no aircraft.
 
-**Decision needed:** is hiding them intentional?
+**Fix (decided 2026-12-22; hiding them was not intentional):** show them when there are no route filters, and hide them when there are.
 
-- **If not:** show them when there are no route filters, and hide them when there are.
-- **If so:** apply the same rule to trails.
-
-Either way, use one shared route-matching function; the logic is currently duplicated. Trails deliberately ignore the ground speed filter, according to the comment at `App.tsx:199`.
+Use one shared route-matching function for aircraft and trails; the logic is currently duplicated. Trails deliberately ignore the ground speed filter, according to the comment at `App.tsx:199`.
 
 ## Usability and accessibility
 
@@ -190,7 +189,7 @@ The effect on the map is limited, because deck.gl skips layers whose data has no
 
 ### C2. Formatter configuration
 
-- `biome.json` exists, but Biome is not installed or used by any script. Remove it or switch to it.
+- `biome.json` exists, but Biome is not installed or used by any script. Prettier stays (decided 2026-12-22), so remove `biome.json`.
 - `.prettierrc` points `tailwindStylesheet` at `./source/styles.css`; the file is `./src/styles.css`.
 - `prettier --check src` reports four files: `App.tsx`, `artccs.json`, `EventDrawer.tsx` and `types/vatsim-capture.ts`. Format them in a separate commit.
 - `.prettierignore` lists `src/consolidated3.json`, which now lives in `src/test-data/`.
@@ -206,20 +205,26 @@ The effect on the map is limited, because deck.gl skips layers whose data has no
 
 ### C4. Large test data in git
 
+**Decided 2026-12-22:** keep it for now.
+
 `src/test-data` holds about 73 MiB in two files, and nothing in the repo imports them. Deleting them shrinks the checkout but not the history. Rewriting history would affect every clone and is probably not worth it. Small fixtures would serve tests better.
 
-## Decisions needed
+## Decisions
 
-1. **B5:** should aircraft without a flight plan be shown?
-2. **B1:** frontend fix only, or the backend too?
-3. **B3:** should a failed event switch clear the old traffic?
-4. **C2:** Prettier or Biome?
-5. **C4:** can the test data be deleted?
+Made 2026-12-22:
+
+| Finding | Decision |
+| --- | --- |
+| B1 | Fix the frontend now; plan the backend change separately |
+| B3 | A failed event switch clears the old traffic and shows an error with a retry button |
+| B5 | Show aircraft without a flight plan when there are no route filters |
+| C2 | Keep Prettier, remove Biome |
+| C4 | Keep the test data for now |
 
 ## Suggested order
 
-1. **Quick fixes:** B1 (frontend), B2, B4, U1, U3, P2, P3
-2. **Error handling and controls:** B3, U2, U4, and B5 once decided
+1. **Quick fixes:** B2, B4, U1, U3, P2, P3
+2. **Error handling and controls:** B3, B5, U2, U4
 3. **Tooling:** C1, C2, C3
 4. **Trails:** P4, with tests in place
 5. **Larger work:** B1 (backend), and P1 after profiling in a browser

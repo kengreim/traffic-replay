@@ -2,63 +2,11 @@ import { useEffect } from "react";
 import { useParams } from "@tanstack/react-router";
 import { FlyToInterpolator } from "@deck.gl/core";
 import { useStore } from "../store";
-import type {
-  EventCapture,
-  OptimizedEventCapture,
-  TrafficData,
-  PilotData,
-} from "../types/vatsim-capture";
+import type { EventCapture, OptimizedEventCapture, TrafficData } from "../types/vatsim-capture";
 import { isOptimizedFormat } from "../types/vatsim-capture";
-import type { Feature, FeatureCollection, Point } from "geojson";
+import { normalizeOptimizedFormat } from "../utils/captures";
 import { findEventBySlug, findEventByUrl } from "../utils/events";
 import { DEFAULT_ZOOM } from "../consts";
-
-/**
- * Normalize optimized format to legacy format for internal use.
- * Expands flight plan references and adds static pilot data to each feature.
- */
-function normalizeOptimizedFormat(data: OptimizedEventCapture): TrafficData {
-  const captures: TrafficData = {};
-
-  for (const [timestamp, fc] of Object.entries(data.frames)) {
-    const normalizedFeatures = fc.features.map((feature) => {
-      const props = feature.properties as { data: Record<string, unknown> } | null;
-      if (!props?.data) return feature;
-
-      const dynamicData = props.data;
-      const cid = String(dynamicData.cid);
-      const fpKey = dynamicData.fp as string | undefined;
-
-      // Build full PilotData by combining dynamic data with static lookups
-      const pilotData: PilotData = {
-        cid: dynamicData.cid as number,
-        name: data.pilots[cid]?.name ?? "",
-        callsign: data.pilots[cid]?.callsign ?? "",
-        latitude: dynamicData.latitude as number,
-        longitude: dynamicData.longitude as number,
-        altitude: dynamicData.altitude as number,
-        groundspeed: dynamicData.groundspeed as number,
-        transponder: dynamicData.transponder as string,
-        heading: dynamicData.heading as number,
-        flight_plan: fpKey ? data.flightPlans[fpKey] : undefined,
-        logon_time: dynamicData.logon_time as string,
-        last_updated: dynamicData.last_updated as string,
-      };
-
-      return {
-        ...feature,
-        properties: { data: pilotData },
-      } as Feature<Point>;
-    });
-
-    captures[timestamp] = {
-      type: "FeatureCollection",
-      features: normalizedFeatures,
-    } as FeatureCollection;
-  }
-
-  return captures;
-}
 
 export function EventAutoLoader() {
   const { slug } = useParams({ from: "/$slug" });
