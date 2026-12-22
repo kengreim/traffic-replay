@@ -2,9 +2,7 @@ import { useEffect } from "react";
 import { useParams } from "@tanstack/react-router";
 import { FlyToInterpolator } from "@deck.gl/core";
 import { useStore } from "../store";
-import type { EventCapture, OptimizedEventCapture, TrafficData } from "../types/vatsim-capture";
-import { isOptimizedFormat } from "../types/vatsim-capture";
-import { normalizeOptimizedFormat } from "../utils/captures";
+import { fetchCapture } from "../utils/captures";
 import { findEventBySlug, findEventByUrl } from "../utils/events";
 import { DEFAULT_ZOOM } from "../consts";
 
@@ -30,49 +28,46 @@ export function EventAutoLoader() {
     const isSameEvent =
       previousUrl !== "" && findEventByUrl(eventsMetadata, previousUrl) === matched.entry;
 
-    const fetchEvent = async () => {
+    // Aborted when another event is picked, so a slow download can't replace it
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    const loadEvent = async () => {
       setEventLoading(true);
       try {
-        const response = await fetch(matched.url);
-        if (response.ok) {
-          const event = (await response.json()) as EventCapture | OptimizedEventCapture;
-          setCurrentEventUrl(matched.url);
-
-          // Handle both legacy and optimized formats
-          let captures: TrafficData;
-          if (isOptimizedFormat(event)) {
-            captures = normalizeOptimizedFormat(event);
-          } else {
-            captures = event.captures;
-          }
-
-          setTrafficData(captures);
-          const ts = Object.keys(captures).sort();
-          setTimestamps(ts);
-          setSliderIndex(0);
-          stopPlayback();
-          // Switching parts keeps the current view and route filters
-          if (!isSameEvent) {
-            clearRouteFilters();
-            setViewport({
-              longitude: event.viewport_center.x,
-              latitude: event.viewport_center.y,
-              pitch: 0,
-              bearing: 0,
-              zoom: DEFAULT_ZOOM,
-              transitionInterpolator: new FlyToInterpolator({ speed: 2 }),
-              transitionDuration: "auto",
-            });
-          }
+        const capture = await fetchCapture(matched.url, signal);
+        setCurrentEventUrl(matched.url);
+        setTrafficData(capture.trafficData);
+        setTimestamps(capture.timestamps);
+        setSliderIndex(0);
+        stopPlayback();
+        // Switching parts keeps the current view and route filters
+        if (!isSameEvent) {
+          clearRouteFilters();
+          setViewport({
+            longitude: capture.viewportCenter.x,
+            latitude: capture.viewportCenter.y,
+            pitch: 0,
+            bearing: 0,
+            zoom: DEFAULT_ZOOM,
+            transitionInterpolator: new FlyToInterpolator({ speed: 2 }),
+            transitionDuration: "auto",
+          });
         }
       } catch (error) {
+        if (signal.aborted) return;
         console.error("Failed to fetch event data:", error);
       } finally {
-        setEventLoading(false);
+        if (!signal.aborted) setEventLoading(false);
       }
     };
 
-    fetchEvent();
+    loadEvent();
+
+    return () => {
+      controller.abort();
+      setEventLoading(false);
+    };
   }, [
     slug,
     eventsMetadata,

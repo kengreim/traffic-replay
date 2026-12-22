@@ -1,5 +1,11 @@
 import type { Feature, FeatureCollection, Point } from "geojson";
-import type { OptimizedEventCapture, PilotData, TrafficData } from "../types/vatsim-capture";
+import type {
+  EventCapture,
+  OptimizedEventCapture,
+  PilotData,
+  TrafficData,
+} from "../types/vatsim-capture";
+import { isOptimizedFormat } from "../types/vatsim-capture";
 
 function connectionKey(data: Record<string, unknown>): string {
   return `${data.cid}|${data.logon_time}`;
@@ -80,4 +86,26 @@ export function normalizeOptimizedFormat(data: OptimizedEventCapture): TrafficDa
   }
 
   return captures;
+}
+
+export interface LoadedCapture {
+  trafficData: TrafficData;
+  /** Keys of `trafficData`, in order */
+  timestamps: string[];
+  viewportCenter: { x: number; y: number };
+}
+
+/** Download a capture in either format. Rejects on HTTP errors and when aborted. */
+export async function fetchCapture(url: string, signal: AbortSignal): Promise<LoadedCapture> {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
+  const event = (await response.json()) as EventCapture | OptimizedEventCapture;
+  // Skip the conversion if the user has already moved on
+  signal.throwIfAborted();
+  const trafficData = isOptimizedFormat(event) ? normalizeOptimizedFormat(event) : event.captures;
+  return {
+    trafficData,
+    timestamps: Object.keys(trafficData).sort(),
+    viewportCenter: event.viewport_center,
+  };
 }

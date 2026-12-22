@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FlightPlan, OptimizedEventCapture, PilotData } from "../types/vatsim-capture";
-import { normalizeOptimizedFormat } from "./captures";
+import { fetchCapture, normalizeOptimizedFormat } from "./captures";
 
 const flightPlan = (departure: string, arrival: string) => ({ departure, arrival }) as FlightPlan;
 
@@ -49,5 +49,38 @@ describe("normalizeOptimizedFormat", () => {
 
   it("keeps underscores in callsigns", () => {
     expect(normalize([position("t1", "MY_CALL_1_2")])[0].callsign).toBe("MY_CALL");
+  });
+});
+
+describe("fetchCapture", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const legacy = {
+    captures: { "2": { features: [] }, "1": { features: [] } },
+    viewport_center: { x: -122, y: 37 },
+  };
+
+  it("loads legacy captures with sorted timestamps", async () => {
+    vi.stubGlobal("fetch", async () => Response.json(legacy));
+    const capture = await fetchCapture("a.json", new AbortController().signal);
+    expect(capture.timestamps).toEqual(["1", "2"]);
+    expect(capture.viewportCenter).toEqual({ x: -122, y: 37 });
+  });
+
+  it("rejects on HTTP errors", async () => {
+    vi.stubGlobal("fetch", async () => new Response("", { status: 404 }));
+    await expect(fetchCapture("a.json", new AbortController().signal)).rejects.toThrow("HTTP 404");
+  });
+
+  it("rejects when aborted while the body is being read", async () => {
+    const controller = new AbortController();
+    vi.stubGlobal("fetch", async () => ({
+      ok: true,
+      json: async () => {
+        controller.abort();
+        return legacy;
+      },
+    }));
+    await expect(fetchCapture("a.json", controller.signal)).rejects.toThrow();
   });
 });
