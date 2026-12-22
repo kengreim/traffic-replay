@@ -56,7 +56,7 @@ function App() {
     };
 
     fetchEventsMetadata();
-  }, []);
+  }, [setEventsMetadata]);
 
   const currentData = useMemo(
     () => (trafficData as TrafficData)[timestamps[sliderIndex]],

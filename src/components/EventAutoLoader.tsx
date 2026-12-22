@@ -73,7 +73,18 @@ export function EventAutoLoader() {
     };
 
     fetchEvent();
-  }, [slug, eventsMetadata]);
+  }, [
+    slug,
+    eventsMetadata,
+    clearRouteFilters,
+    setCurrentEventUrl,
+    setEventLoading,
+    setSliderIndex,
+    setTimestamps,
+    setTrafficData,
+    setViewport,
+    stopPlayback,
+  ]);
 
   return null;
 }
