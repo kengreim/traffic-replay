@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo } from "react";
 import DeckGL from "@deck.gl/react";
 import { GeoJsonLayer, IconLayer, PathLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
 import { Map as MapboxMap } from "react-map-gl/mapbox";
@@ -9,6 +9,7 @@ import type { FeatureCollection, Feature, Point } from "geojson";
 import type { EventsMetadata, PilotProperties, TrafficData } from "./types/vatsim-capture.ts";
 import { matchesRouteFilters } from "./utils/filters.ts";
 import { getAircraftIcon } from "./utils/icons.ts";
+import { buildTracks, getTrails, type Trail } from "./utils/trails.ts";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { PlaybackBar } from "./components/PlaybackBar.tsx";
 import { EventDrawer } from "./components/EventDrawer.tsx";
@@ -95,136 +96,29 @@ function App() {
     };
   }, [currentData, routeFilters, hideSlowAircraft]);
 
-  // History trail types and refs
-  interface TrailEntry {
-    path: [number, number][];
-    // Flight plan recorded for each path point (kept in sync with `path`).
-    // An aircraft's flight plan can be absent at first contact or change over
-    // time, so we track it per position rather than once at trail creation.
-    flightPlans: ({ departure: string; arrival: string } | null)[];
-  }
+  // Indexed once per event, and only if trails are used
+  const showTrails = !!historyTrails;
+  const tracks = useMemo(
+    () => (showTrails ? buildTracks(trafficData, timestamps) : []),
+    [showTrails, trafficData, timestamps],
+  );
 
-  const trailMapRef = useRef<Map<string, TrailEntry>>(new Map());
-  const trailLogRef = useRef<string[][]>([]);
-  const prevSliderIndexRef = useRef<number>(0);
-
-  // Reset trails when a new event is loaded
-  useEffect(() => {
-    trailMapRef.current = new Map();
-    trailLogRef.current = [];
-    prevSliderIndexRef.current = 0;
-  }, [trafficData]);
-
-  const trailPaths = useMemo(() => {
-    if (!historyTrails || timestamps.length === 0) {
-      trailMapRef.current = new Map();
-      trailLogRef.current = [];
-      prevSliderIndexRef.current = 0;
-      return [];
-    }
-
-    const trailMap = trailMapRef.current;
-    const trailLog = trailLogRef.current;
-    const prevIndex = prevSliderIndexRef.current;
-
-    if (prevIndex < sliderIndex) {
-      // Forward: append positions for each timestamp we moved past
-      for (let i = prevIndex + 1; i <= sliderIndex; i++) {
-        const tsData = (trafficData as TrafficData)[timestamps[i]];
-        const keysAtStep: string[] = [];
-        if (tsData) {
-          for (const feature of tsData.features) {
-            const data = feature.properties?.data;
-            if (!data?.callsign) continue;
-            const key = `${data.cid}-${data.callsign}`;
-            let entry = trailMap.get(key);
-            if (!entry) {
-              entry = { path: [], flightPlans: [] };
-              trailMap.set(key, entry);
-            }
-            entry.path.push([data.longitude, data.latitude]);
-            entry.flightPlans.push(
-              data.flight_plan
-                ? { departure: data.flight_plan.departure, arrival: data.flight_plan.arrival }
-                : null,
-            );
-            keysAtStep.push(key);
-          }
-        }
-        trailLog[i] = keysAtStep;
-      }
-    } else if (prevIndex > sliderIndex) {
-      // Backward: remove positions for each timestamp we reversed past
-      for (let i = prevIndex; i > sliderIndex; i--) {
-        const keysAtStep = trailLog[i];
-        if (keysAtStep) {
-          for (const key of keysAtStep) {
-            const entry = trailMap.get(key);
-            if (entry) {
-              entry.path.pop();
-              entry.flightPlans.pop();
-              if (entry.path.length === 0) {
-                trailMap.delete(key);
-              }
-            }
-          }
-        }
-      }
-      trailLog.length = sliderIndex + 1;
-    }
-
-    prevSliderIndexRef.current = sliderIndex;
-
-    // Build set of currently visible trail keys from currentData (route filters only, not ground speed)
-    const visibleKeys = new Set<string>();
-    if (currentData?.features) {
-      for (const feature of currentData.features) {
-        const data = feature.properties?.data;
-        if (!data?.callsign) continue;
-        if (!matchesRouteFilters(routeFilters, data.flight_plan)) continue;
-        visibleKeys.add(`${data.cid}-${data.callsign}`);
-      }
-    }
-
-    const result: { key: string; path: [number, number][] }[] = [];
-    for (const [key, entry] of trailMap) {
-      if (entry.path.length < 2) continue;
-      if (showDisconnected) {
-        // Show all trails where the aircraft matched the route filters at any
-        // point along its path (its flight plan may have been absent at first
-        // contact or changed over time).
-        if (entry.flightPlans.some((fp) => matchesRouteFilters(routeFilters, fp ?? undefined))) {
-          result.push({ key, path: entry.path });
-        }
-      } else {
-        // Only show trails for currently visible aircraft
-        if (visibleKeys.has(key)) {
-          result.push({ key, path: entry.path });
-        }
-      }
-    }
-    return result;
-  }, [
-    sliderIndex,
-    timestamps,
-    trafficData,
-    historyTrails,
-    currentData,
-    showDisconnected,
-    routeFilters,
-  ]);
+  const trailPaths = useMemo(
+    () => getTrails(tracks, sliderIndex, routeFilters, !!showDisconnected),
+    [tracks, sliderIndex, routeFilters, showDisconnected],
+  );
 
   const layers = [
     new PathLayer({
       id: "trail-layer",
       data: trailPaths,
-      getPath: (d: { key: string; path: [number, number][] }) => d.path,
+      getPath: (d: Trail) => d.path,
       getColor: [255, 140, 0, 180],
       getWidth: 2,
       widthMinPixels: 1,
       widthMaxPixels: 3,
       billboard: false,
-      visible: !!historyTrails,
+      visible: showTrails,
     }),
     new IconLayer({
       id: "aircraft-layer",
