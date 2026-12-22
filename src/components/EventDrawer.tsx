@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { X, ChevronUp, ChevronDown } from "lucide-react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useStore } from "../store";
 import type { EventConfig } from "../types/vatsim-capture";
 import { getSlugFromEventUrl } from "../utils/events";
@@ -37,22 +37,13 @@ function getSortValue(event: EventConfig, field: SortField): string {
   }
 }
 
-function SortIcon({
-  field,
-  sortField,
-  sortDirection,
-}: {
-  field: SortField;
-  sortField: SortField;
-  sortDirection: SortDirection;
-}) {
-  if (field !== sortField) return null;
-  return sortDirection === "asc" ? (
-    <ChevronUp size={14} className="inline" />
-  ) : (
-    <ChevronDown size={14} className="inline" />
-  );
-}
+const COLUMNS: { field: SortField; label: string }[] = [
+  { field: "name", label: "Name" },
+  { field: "artccs", label: "ARTCCs" },
+  { field: "airports", label: "Airports" },
+  { field: "start", label: "Start" },
+  { field: "end", label: "End" },
+];
 
 export function EventDrawer() {
   const { eventsMetadata, isEventDrawerOpen, setEventDrawerOpen } = useStore();
@@ -96,8 +87,6 @@ export function EventDrawer() {
 
   if (!isEventDrawerOpen) return null;
 
-  const thClass =
-    "px-4 py-2 text-left text-sm font-semibold text-slate-300 cursor-pointer select-none hover:text-white";
   const tdClass = "px-4 py-2 text-sm text-slate-200";
 
   return (
@@ -105,6 +94,8 @@ export function EventDrawer() {
       <div className="flex items-center justify-between border-b border-slate-700 px-4 py-3">
         <h2 className="text-lg font-semibold text-white">Select Event</h2>
         <button
+          type="button"
+          aria-label="Close"
           onClick={() => setEventDrawerOpen(false)}
           className="cursor-pointer rounded p-1 text-slate-400 transition-colors hover:bg-slate-700 hover:text-white"
         >
@@ -114,6 +105,7 @@ export function EventDrawer() {
       <div className="px-4 py-2">
         <input
           type="text"
+          aria-label="Filter events"
           placeholder="Filter events..."
           value={filterText}
           onChange={(e) => setFilterText(e.target.value)}
@@ -124,23 +116,27 @@ export function EventDrawer() {
         <table className="w-full">
           <thead className="sticky top-0 bg-slate-800">
             <tr className="border-b border-slate-700">
-              <th className={thClass} onClick={() => handleSort("name")}>
-                Name <SortIcon field="name" sortField={sortField} sortDirection={sortDirection} />
-              </th>
-              <th className={thClass} onClick={() => handleSort("artccs")}>
-                ARTCCs{" "}
-                <SortIcon field="artccs" sortField={sortField} sortDirection={sortDirection} />
-              </th>
-              <th className={thClass} onClick={() => handleSort("airports")}>
-                Airports{" "}
-                <SortIcon field="airports" sortField={sortField} sortDirection={sortDirection} />
-              </th>
-              <th className={thClass} onClick={() => handleSort("start")}>
-                Start <SortIcon field="start" sortField={sortField} sortDirection={sortDirection} />
-              </th>
-              <th className={thClass} onClick={() => handleSort("end")}>
-                End <SortIcon field="end" sortField={sortField} sortDirection={sortDirection} />
-              </th>
+              {COLUMNS.map(({ field, label }) => {
+                const sorted = field === sortField;
+                const SortIcon = sortDirection === "asc" ? ChevronUp : ChevronDown;
+                return (
+                  <th
+                    key={field}
+                    className="px-4 py-2 text-left"
+                    aria-sort={
+                      sorted ? (sortDirection === "asc" ? "ascending" : "descending") : undefined
+                    }
+                  >
+                    <button
+                      type="button"
+                      className="cursor-pointer text-sm font-semibold text-slate-300 select-none hover:text-white"
+                      onClick={() => handleSort(field)}
+                    >
+                      {label} {sorted && <SortIcon size={14} className="inline" />}
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
@@ -156,7 +152,18 @@ export function EventDrawer() {
                   }}
                 >
                   <td className={tdClass}>
-                    {item.event.name}
+                    <Link
+                      to="/$slug"
+                      params={{ slug }}
+                      onClick={(e) => {
+                        // The row handles plain clicks too
+                        e.stopPropagation();
+                        const opensNewTab = e.ctrlKey || e.metaKey || e.shiftKey;
+                        if (!opensNewTab) setEventDrawerOpen(false);
+                      }}
+                    >
+                      {item.event.name}
+                    </Link>
                     {item.parts && item.parts.length > 1 && (
                       <span className="ml-2 rounded bg-slate-700 px-1.5 py-0.5 text-xs text-slate-300">
                         {item.parts.length} parts

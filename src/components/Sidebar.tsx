@@ -292,6 +292,7 @@ export function Sidebar() {
 
                 <button
                   type="submit"
+                  aria-label="Add route filter"
                   className="flex h-8 w-8 cursor-pointer items-center rounded bg-sky-600 p-1 transition-colors hover:bg-sky-500"
                 >
                   <PlusIcon />
@@ -312,6 +313,8 @@ export function Sidebar() {
                       <span className="w-9">{route.arrival}</span>
                     </p>
                     <button
+                      type="button"
+                      aria-label={`Remove filter ${route.departure} to ${route.arrival}`}
                       onClick={() => handleRemoveRouteFilter(route)}
                       className="cursor-pointer pr-1"
                     >

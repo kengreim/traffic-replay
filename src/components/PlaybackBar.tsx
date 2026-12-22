@@ -5,6 +5,8 @@ import { isAtEnd, useStore } from "../store";
 import { useEffect, useMemo, useRef } from "react";
 import { findEventByUrl, formatPartWindow, getSlugFromEventUrl } from "../utils/events";
 
+const iconButtonClass = "cursor-pointer hover:scale-105";
+
 export function PlaybackBar() {
   const {
     trafficData,
@@ -63,13 +65,30 @@ export function PlaybackBar() {
         <div className="flex items-end rounded bg-neutral-50/90 px-5 py-2 shadow">
           <div className="flex flex-col items-center">
             <div className="flex">
-              <StepBack className="cursor-pointer hover:scale-105" onClick={() => step(-1)} />
-              {isPlaying ? (
-                <Pause className="cursor-pointer hover:scale-105" onClick={togglePlayback} />
-              ) : (
-                <Play className="cursor-pointer hover:scale-105" onClick={togglePlayback} />
-              )}
-              <StepForward className="cursor-pointer hover:scale-105" onClick={() => step(1)} />
+              <button
+                type="button"
+                className={iconButtonClass}
+                aria-label="Step back"
+                onClick={() => step(-1)}
+              >
+                <StepBack />
+              </button>
+              <button
+                type="button"
+                className={iconButtonClass}
+                aria-label={isPlaying ? "Pause" : "Play"}
+                onClick={togglePlayback}
+              >
+                {isPlaying ? <Pause /> : <Play />}
+              </button>
+              <button
+                type="button"
+                className={iconButtonClass}
+                aria-label="Step forward"
+                onClick={() => step(1)}
+              >
+                <StepForward />
+              </button>
             </div>
             <div className="mt-2">
               <select
