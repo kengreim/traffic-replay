@@ -1,3 +1,4 @@
+import { useShallow } from "zustand/react/shallow";
 import { useMemo, useState } from "react";
 import { StyledCheckbox } from "./ui-core/Checkbox.tsx";
 import { Github, PanelLeftClose, PanelLeftOpen, PlusIcon, X } from "lucide-react";
@@ -40,6 +41,8 @@ function RingRadiusInput() {
 
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
+  const [newArrivalAirport, setNewArrivalAirport] = useState("");
+  const [newDepartureAirport, setNewDepartureAirport] = useState("");
 
   const {
     setEventDrawerOpen,
@@ -64,13 +67,36 @@ export function Sidebar() {
     showDisconnected,
     setShowDisconnected,
     routeFilters,
-    newArrivalAirport,
-    setNewArrivalAirport,
-    newDepartureAirport,
-    setNewDepartureAirport,
     addRouteFilter,
     removeRouteFilter,
-  } = useStore();
+  } = useStore(
+    useShallow((s) => ({
+      setEventDrawerOpen: s.setEventDrawerOpen,
+      currentEventUrl: s.currentEventUrl,
+      eventsMetadata: s.eventsMetadata,
+      callsign: s.callsign,
+      setCallsign: s.setCallsign,
+      speed: s.speed,
+      setSpeed: s.setSpeed,
+      altitude: s.altitude,
+      setAltitude: s.setAltitude,
+      departure: s.departure,
+      setDeparture: s.setDeparture,
+      destination: s.destination,
+      setDestination: s.setDestination,
+      rings: s.rings,
+      setRings: s.setRings,
+      hideSlowAircraft: s.hideSlowAircraft,
+      setHideSlowAircraft: s.setHideSlowAircraft,
+      historyTrails: s.historyTrails,
+      setHistoryTrails: s.setHistoryTrails,
+      showDisconnected: s.showDisconnected,
+      setShowDisconnected: s.setShowDisconnected,
+      routeFilters: s.routeFilters,
+      addRouteFilter: s.addRouteFilter,
+      removeRouteFilter: s.removeRouteFilter,
+    })),
+  );
 
   const currentEvent = useMemo(() => {
     if (!currentEventUrl) return null;
@@ -86,6 +112,8 @@ export function Sidebar() {
         departure: newDepartureAirport.toUpperCase(),
       };
       addRouteFilter(filter);
+      setNewArrivalAirport("");
+      setNewDepartureAirport("");
     }
   };
 

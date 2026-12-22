@@ -1,3 +1,4 @@
+import { useShallow } from "zustand/react/shallow";
 import { useEffect, useMemo } from "react";
 import DeckGL from "@deck.gl/react";
 import { GeoJsonLayer, IconLayer, PathLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
@@ -38,7 +39,29 @@ function App() {
     isEventLoading,
     historyTrails,
     showDisconnected,
-  } = useStore();
+  } = useStore(
+    useShallow((s) => ({
+      viewport: s.viewport,
+      trafficData: s.trafficData,
+      timestamps: s.timestamps,
+      sliderIndex: s.sliderIndex,
+      routeFilters: s.routeFilters,
+      setEventsMetadata: s.setEventsMetadata,
+      setLoadError: s.setLoadError,
+      loadAttempt: s.loadAttempt,
+      callsign: s.callsign,
+      speed: s.speed,
+      altitude: s.altitude,
+      departure: s.departure,
+      destination: s.destination,
+      hideSlowAircraft: s.hideSlowAircraft,
+      rings: s.rings,
+      ringsDistance: s.ringsDistance,
+      isEventLoading: s.isEventLoading,
+      historyTrails: s.historyTrails,
+      showDisconnected: s.showDisconnected,
+    })),
+  );
 
   const showRings = useMemo(() => {
     if (rings === "indeterminate") {

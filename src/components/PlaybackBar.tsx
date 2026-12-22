@@ -1,3 +1,4 @@
+import { useShallow } from "zustand/react/shallow";
 import { Pause, Play, StepBack, StepForward } from "lucide-react";
 import { Slider } from "radix-ui";
 import { useNavigate } from "@tanstack/react-router";
@@ -22,7 +23,23 @@ export function PlaybackBar() {
     stopPlayback,
     eventsMetadata,
     currentEventUrl,
-  } = useStore();
+  } = useStore(
+    useShallow((s) => ({
+      trafficData: s.trafficData,
+      timestamps: s.timestamps,
+      sliderIndex: s.sliderIndex,
+      setSliderIndex: s.setSliderIndex,
+      isPlaying: s.isPlaying,
+      togglePlayback: s.togglePlayback,
+      playbackSpeed: s.playbackSpeed,
+      setPlaybackSpeed: s.setPlaybackSpeed,
+      stepSlider: s.stepSlider,
+      advancePlayback: s.advancePlayback,
+      stopPlayback: s.stopPlayback,
+      eventsMetadata: s.eventsMetadata,
+      currentEventUrl: s.currentEventUrl,
+    })),
+  );
   const navigate = useNavigate();
 
   const parts = useMemo(

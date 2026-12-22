@@ -1,3 +1,4 @@
+import { useShallow } from "zustand/react/shallow";
 import { useMemo, useState } from "react";
 import { X, ChevronUp, ChevronDown } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -46,7 +47,13 @@ const COLUMNS: { field: SortField; label: string }[] = [
 ];
 
 export function EventDrawer() {
-  const { eventsMetadata, isEventDrawerOpen, setEventDrawerOpen } = useStore();
+  const { eventsMetadata, isEventDrawerOpen, setEventDrawerOpen } = useStore(
+    useShallow((s) => ({
+      eventsMetadata: s.eventsMetadata,
+      isEventDrawerOpen: s.isEventDrawerOpen,
+      setEventDrawerOpen: s.setEventDrawerOpen,
+    })),
+  );
   const navigate = useNavigate();
 
   const [sortField, setSortField] = useState<SortField>("start");

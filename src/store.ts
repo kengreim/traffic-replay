@@ -22,10 +22,6 @@ interface TrafficState {
 
 interface RouteFilterState {
   routeFilters: { arrival: string; departure: string }[];
-  newArrivalAirport: string;
-  newDepartureAirport: string;
-  setNewArrivalAirport: (airport: string) => void;
-  setNewDepartureAirport: (airport: string) => void;
   addRouteFilter: (filter: { arrival: string; departure: string }) => void;
   removeRouteFilter: (filter: { arrival: string; departure: string }) => void;
   clearRouteFilters: () => void;
@@ -131,17 +127,11 @@ export const useStore = create<StoreState>()((set, get) => ({
 
   // Route filter state
   routeFilters: [],
-  newArrivalAirport: "",
-  newDepartureAirport: "",
-  setNewArrivalAirport: (newArrivalAirport: string) => set({ newArrivalAirport }),
-  setNewDepartureAirport: (newDepartureAirport: string) => set({ newDepartureAirport }),
   addRouteFilter: (filter: { arrival: string; departure: string }) =>
     set((state: StoreState) => ({
       routeFilters: state.routeFilters.some((r) => sameRouteFilter(r, filter))
         ? state.routeFilters
         : [...state.routeFilters, filter],
-      newArrivalAirport: "",
-      newDepartureAirport: "",
     })),
   removeRouteFilter: (filter: { arrival: string; departure: string }) =>
     set((state: StoreState) => ({
