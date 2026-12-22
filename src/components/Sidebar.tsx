@@ -10,6 +10,34 @@ interface Route {
   departure: string;
 }
 
+const MAX_RING_RADIUS_NM = 50;
+
+/** Keeps the text as typed, and only applies it once it's a valid radius. */
+function RingRadiusInput() {
+  const ringsDistance = useStore((s) => s.ringsDistance);
+  const setRingsDistance = useStore((s) => s.setRingsDistance);
+  const [text, setText] = useState(String(ringsDistance));
+
+  return (
+    <input
+      id="ring-radius"
+      type="number"
+      min={0}
+      max={MAX_RING_RADIUS_NM}
+      step={0.5}
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        const radius = parseFloat(e.target.value);
+        if (radius >= 0 && radius <= MAX_RING_RADIUS_NM) setRingsDistance(radius);
+      }}
+      onBlur={() => setText(String(ringsDistance))}
+      placeholder="3"
+      className="w-18 rounded-sm border border-neutral-600 p-1 font-mono uppercase focus:bg-slate-700 focus:outline-1 focus:outline-white"
+    />
+  );
+}
+
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
 
@@ -29,8 +57,6 @@ export function Sidebar() {
     setDestination,
     rings,
     setRings,
-    ringsDistance,
-    setRingsDistance,
     hideSlowAircraft,
     setHideSlowAircraft,
     historyTrails,
@@ -179,17 +205,8 @@ export function Sidebar() {
               />
               {rings && (
                 <div className="flex items-center space-x-3">
-                  <input
-                    type="number"
-                    min={0}
-                    max={50}
-                    step={0.5}
-                    value={ringsDistance}
-                    onChange={(e) => setRingsDistance(parseFloat(e.target.value))}
-                    placeholder="3"
-                    className="w-18 rounded-sm border border-neutral-600 p-1 font-mono uppercase focus:bg-slate-700 focus:outline-1 focus:outline-white"
-                  />
-                  <p>Radius (nm)</p>
+                  <RingRadiusInput />
+                  <label htmlFor="ring-radius">Radius (nm)</label>
                 </div>
               )}
             </div>
