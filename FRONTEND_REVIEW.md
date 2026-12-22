@@ -2,7 +2,13 @@
 
 Reviewed 2026-12-22 against commit `34bb5ce`. Line numbers refer to that commit.
 
-**Status:** the frontend part of B1 is done. Everything else is still to do.
+**Status (2026-12-22):** everything is done except these:
+
+- **B1, backend part:** planned in [`backend/CALLSIGN_PLAN.md`](backend/CALLSIGN_PLAN.md)
+- **P1:** needs profiling in a browser before choosing an approach
+- **C4:** test data kept for now
+
+The findings below describe the code as it was when reviewed.
 
 **How this was checked:** by reading the code, running a clean install, `tsc -b` and `vite build` (all pass), and measuring real captures in Node. The app was not run in a browser, so UI behavior is inferred from the code.
 
@@ -10,25 +16,25 @@ Reviewed 2026-12-22 against commit `34bb5ce`. Line numbers refer to that commit.
 
 Effort: S = a few lines, M = one focused change, L = needs design.
 
-| ID | Finding | Priority | Effort |
-| --- | --- | --- | --- |
-| [B1](#b1-wrong-callsigns-after-a-pilot-reconnects) | Wrong callsigns after a pilot reconnects | Frontend done, backend planned | S |
-| [B2](#b2-switching-events-quickly-can-show-the-wrong-one) | Switching events quickly can show the wrong one | High | S |
-| [B3](#b3-load-failures-are-silent) | Load failures are silent | High | M |
-| [B4](#b4-clearing-the-ring-radius-produces-nan) | Clearing the ring radius produces `NaN` | High | S |
-| [B5](#b5-aircraft-without-a-flight-plan-are-never-shown) | Aircraft without a flight plan are never shown | High | S |
-| [U1](#u1-checkbox-text-is-not-clickable) | Checkbox text is not clickable | High | S |
-| [U2](#u2-controls-cannot-be-used-from-the-keyboard) | Controls cannot be used from the keyboard | High | M |
-| [U3](#u3-time-slider-is-announced-as-volume) | Time slider is announced as "Volume" | High | S |
-| [U4](#u4-play-does-nothing-at-the-end) | Play does nothing at the end | Low | S |
-| [P1](#p1-large-captures-block-the-main-thread) | Large captures block the main thread | Medium | L |
-| [P2](#p2-playback-timer-is-recreated-every-tick) | Playback timer is recreated every tick | Medium | S |
-| [P3](#p3-components-subscribe-to-the-whole-store) | Components subscribe to the whole store | Medium | S |
-| [P4](#p4-trails-are-built-by-mutating-refs-inside-usememo) | Trails are built by mutating refs inside `useMemo` | Medium | M |
-| [C1](#c1-dependencies-that-look-unused) | Dependencies that look unused | Low | S |
-| [C2](#c2-formatter-configuration) | Formatter configuration | Low | S |
-| [C3](#c3-no-frontend-linting-or-tests) | No frontend linting or tests | Medium | M |
-| [C4](#c4-large-test-data-in-git) | Large test data in git | Low | S |
+| ID | Finding | Priority | Effort | Status |
+| --- | --- | --- | --- | --- |
+| [B1](#b1-wrong-callsigns-after-a-pilot-reconnects) | Wrong callsigns after a pilot reconnects | High | S | Frontend done, backend planned |
+| [B2](#b2-switching-events-quickly-can-show-the-wrong-one) | Switching events quickly can show the wrong one | High | S | Done |
+| [B3](#b3-load-failures-are-silent) | Load failures are silent | High | M | Done |
+| [B4](#b4-clearing-the-ring-radius-produces-nan) | Clearing the ring radius produces `NaN` | High | S | Done |
+| [B5](#b5-aircraft-without-a-flight-plan-are-never-shown) | Aircraft without a flight plan are never shown | High | S | Done |
+| [U1](#u1-checkbox-text-is-not-clickable) | Checkbox text is not clickable | High | S | Done |
+| [U2](#u2-controls-cannot-be-used-from-the-keyboard) | Controls cannot be used from the keyboard | High | M | Done |
+| [U3](#u3-time-slider-is-announced-as-volume) | Time slider is announced as "Volume" | High | S | Done |
+| [U4](#u4-play-does-nothing-at-the-end) | Play does nothing at the end | Low | S | Done |
+| [P1](#p1-large-captures-block-the-main-thread) | Large captures block the main thread | Medium | L | To do |
+| [P2](#p2-playback-timer-is-recreated-every-tick) | Playback timer is recreated every tick | Medium | S | Done |
+| [P3](#p3-components-subscribe-to-the-whole-store) | Components subscribe to the whole store | Medium | S | Done |
+| [P4](#p4-trails-are-built-by-mutating-refs-inside-usememo) | Trails are built by mutating refs inside `useMemo` | Medium | M | Done |
+| [C1](#c1-dependencies-that-look-unused) | Dependencies that look unused | Low | S | Done |
+| [C2](#c2-formatter-configuration) | Formatter configuration | Low | S | Done |
+| [C3](#c3-no-frontend-linting-or-tests) | No frontend linting or tests | Medium | M | Done |
+| [C4](#c4-large-test-data-in-git) | Large test data in git | Low | S | Kept for now |
 
 ## Bugs
 
@@ -221,13 +227,10 @@ Made 2026-12-22:
 | C2 | Keep Prettier, remove Biome |
 | C4 | Keep the test data for now |
 
-## Suggested order
+## Remaining work
 
-1. **Quick fixes:** B2, B4, U1, U3, P2, P3
-2. **Error handling and controls:** B3, B5, U2, U4
-3. **Tooling:** C1, C2, C3
-4. **Trails:** P4, with tests in place
-5. **Larger work:** B1 (backend), and P1 after profiling in a browser
+1. **B1 (backend):** small, and only helps events collated afterwards
+2. **P1:** profile loading a large event in a browser, then decide
 
 ## Appendix: moving to Solid 2.0
 
