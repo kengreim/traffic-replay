@@ -7,6 +7,7 @@ import artccs from "./artccs.json";
 import "mapbox-gl/dist/mapbox-gl.css";
 import type { FeatureCollection, Feature, Point } from "geojson";
 import type { EventsMetadata, PilotProperties, TrafficData } from "./types/vatsim-capture.ts";
+import { matchesRouteFilters } from "./utils/filters.ts";
 import { getAircraftIcon } from "./utils/icons.ts";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { PlaybackBar } from "./components/PlaybackBar.tsx";
@@ -85,26 +86,7 @@ function App() {
         }
       }
 
-      if (!feature.properties?.data?.flight_plan) {
-        return false;
-      }
-
-      const flightPlan = feature.properties.data.flight_plan;
-
-      if (routeFilters.length === 0) {
-        return true;
-      }
-
-      for (const filter of routeFilters) {
-        if (
-          (filter.arrival === "*" || filter.arrival === flightPlan.arrival) &&
-          (filter.departure === "*" || filter.departure === flightPlan.departure)
-        ) {
-          return true;
-        }
-      }
-
-      return false;
+      return matchesRouteFilters(routeFilters, feature.properties?.data?.flight_plan);
     });
 
     return {
@@ -193,35 +175,13 @@ function App() {
 
     prevSliderIndexRef.current = sliderIndex;
 
-    // Check if a trail's flight plan matches the active route filters
-    const matchesRouteFilters = (fp: { departure: string; arrival: string } | null): boolean => {
-      if (routeFilters.length === 0) return true;
-      if (!fp) return false;
-      for (const filter of routeFilters) {
-        if (
-          (filter.arrival === "*" || filter.arrival === fp.arrival) &&
-          (filter.departure === "*" || filter.departure === fp.departure)
-        ) {
-          return true;
-        }
-      }
-      return false;
-    };
-
     // Build set of currently visible trail keys from currentData (route filters only, not ground speed)
     const visibleKeys = new Set<string>();
     if (currentData?.features) {
       for (const feature of currentData.features) {
         const data = feature.properties?.data;
         if (!data?.callsign) continue;
-        if (
-          !matchesRouteFilters(
-            data.flight_plan
-              ? { departure: data.flight_plan.departure, arrival: data.flight_plan.arrival }
-              : null,
-          )
-        )
-          continue;
+        if (!matchesRouteFilters(routeFilters, data.flight_plan)) continue;
         visibleKeys.add(`${data.cid}-${data.callsign}`);
       }
     }
@@ -233,7 +193,7 @@ function App() {
         // Show all trails where the aircraft matched the route filters at any
         // point along its path (its flight plan may have been absent at first
         // contact or changed over time).
-        if (entry.flightPlans.some((fp) => matchesRouteFilters(fp))) {
+        if (entry.flightPlans.some((fp) => matchesRouteFilters(routeFilters, fp ?? undefined))) {
           result.push({ key, path: entry.path });
         }
       } else {
