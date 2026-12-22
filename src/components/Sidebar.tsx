@@ -262,8 +262,11 @@ export function Sidebar() {
                 style={{ marginBottom: "10px" }}
               >
                 <div className="flex flex-col space-y-2">
-                  <label className="text-sm text-neutral-300">Departure</label>
+                  <label htmlFor="route-departure" className="text-sm text-neutral-300">
+                    Departure
+                  </label>
                   <input
+                    id="route-departure"
                     type="text"
                     value={newDepartureAirport}
                     onChange={(e) => setNewDepartureAirport(e.target.value)}
@@ -273,8 +276,11 @@ export function Sidebar() {
                   />
                 </div>
                 <div className="flex flex-col space-y-2">
-                  <label className="text-sm text-neutral-300">Arrival</label>
+                  <label htmlFor="route-arrival" className="text-sm text-neutral-300">
+                    Arrival
+                  </label>
                   <input
+                    id="route-arrival"
                     type="text"
                     value={newArrivalAirport}
                     onChange={(e) => setNewArrivalAirport(e.target.value)}
