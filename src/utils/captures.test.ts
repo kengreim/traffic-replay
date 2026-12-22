@@ -47,6 +47,13 @@ describe("normalizeOptimizedFormat", () => {
     expect(normalize([position("t1")])[0].callsign).toBe("AAL765");
   });
 
+  it("uses a callsign stored on the position when a connection never files", () => {
+    const reconnected = position("t2");
+    Object.assign(reconnected.properties.data, { callsign: "GTI765" });
+    const data = normalize([position("t1", "AAL765_1_1"), reconnected]);
+    expect(data.map((d) => d.callsign)).toEqual(["AAL765", "GTI765"]);
+  });
+
   it("keeps underscores in callsigns", () => {
     expect(normalize([position("t1", "MY_CALL_1_2")])[0].callsign).toBe("MY_CALL");
   });

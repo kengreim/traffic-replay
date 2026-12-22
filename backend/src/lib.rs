@@ -46,7 +46,10 @@ pub struct PilotData {
     pub last_updated: String,
 }
 
-/// Static pilot data that doesn't change during a flight (used in optimized format)
+/// Static data for a CID (used in optimized format)
+///
+/// `callsign` is the first one seen. A pilot can reconnect under another, which
+/// is then stored in `PilotDynamic`.
 #[derive(Deserialize, Serialize, Clone, Debug)]
 pub struct PilotStatic {
     pub name: String,
@@ -65,6 +68,9 @@ pub struct PilotDynamic {
     pub heading: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fp: Option<String>,
+    /// Set only when it differs from the pilot's `PilotStatic` callsign
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub callsign: Option<String>,
     pub logon_time: String,
     pub last_updated: String,
 }
@@ -345,10 +351,12 @@ pub fn pilots_to_optimized_feature_collection(
             let cid_str = pilot.cid.to_string();
 
             // Add static pilot data if not already present
-            pilots_static.entry(cid_str.clone()).or_insert_with(|| PilotStatic {
+            let known = pilots_static.entry(cid_str).or_insert_with(|| PilotStatic {
                 name: pilot.name.clone(),
                 callsign: pilot.callsign.clone(),
             });
+            let new_callsign =
+                (known.callsign != pilot.callsign).then(|| pilot.callsign.clone());
 
             // Build flight plan reference and add to lookup if present
             let fp_ref = pilot.flight_plan.as_ref().map(|fp| {
@@ -371,6 +379,7 @@ pub fn pilots_to_optimized_feature_collection(
                 transponder: pilot.transponder,
                 heading: pilot.heading,
                 fp: fp_ref,
+                callsign: new_callsign,
                 logon_time: pilot.logon_time,
                 last_updated: pilot.last_updated,
             };
@@ -448,4 +457,70 @@ fn artccs_bounding_rect(
     combined_poly
         .bounding_rect()
         .ok_or_else(|| anyhow!("no bounding rectangle"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn pilot(callsign: &str, logon_time: &str) -> Pilot {
+        serde_json::from_value(json!({
+            "cid": 1,
+            "name": "A Pilot",
+            "callsign": callsign,
+            "server": "USA-WEST",
+            "pilot_rating": 0,
+            "military_rating": 0,
+            "latitude": 37.6,
+            "longitude": -122.4,
+            "altitude": 3500,
+            "groundspeed": 120,
+            "transponder": "1200",
+            "heading": 90,
+            "qnh_i_hg": 29.92,
+            "qnh_mb": 1013,
+            "flight_plan": null,
+            "logon_time": logon_time,
+            "last_updated": logon_time,
+        }))
+        .unwrap()
+    }
+
+    /// Callsign field written for the pilot in each frame, and the shared lookup.
+    fn collate(frames: Vec<Pilot>) -> (Vec<Option<String>>, HashMap<String, PilotStatic>) {
+        let mut pilots_static = HashMap::new();
+        let mut flight_plans = HashMap::new();
+        let callsigns = frames
+            .into_iter()
+            .map(|pilot| {
+                let frame = pilots_to_optimized_feature_collection(
+                    vec![pilot],
+                    &mut pilots_static,
+                    &mut flight_plans,
+                );
+                let data = frame.features[0].property("data").unwrap();
+                data.get("callsign").map(|c| c.as_str().unwrap().to_owned())
+            })
+            .collect();
+        (callsigns, pilots_static)
+    }
+
+    #[test]
+    fn omits_callsign_while_it_is_unchanged() {
+        let (callsigns, pilots) = collate(vec![pilot("AAL765", "t1"), pilot("AAL765", "t2")]);
+        assert_eq!(callsigns, [None, None]);
+        assert_eq!(pilots["1"].callsign, "AAL765");
+    }
+
+    #[test]
+    fn writes_callsign_after_reconnecting_under_another() {
+        let (callsigns, pilots) = collate(vec![
+            pilot("AAL765", "t1"),
+            pilot("GTI765", "t2"),
+            pilot("AAL765", "t3"),
+        ]);
+        assert_eq!(callsigns, [None, Some("GTI765".to_owned()), None]);
+        assert_eq!(pilots["1"].callsign, "AAL765");
+    }
 }

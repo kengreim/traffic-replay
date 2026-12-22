@@ -1,6 +1,6 @@
 # Callsign Plan: Correct Callsigns After a Reconnect
 
-**Status:** proposed, not implemented. The frontend part of the fix is done; see B1 in [`FRONTEND_REVIEW.md`](../FRONTEND_REVIEW.md).
+**Status:** implemented 2026-12-22. It applies to events collated once the backend is deployed. For the earlier frontend part, see B1 in [`FRONTEND_REVIEW.md`](../FRONTEND_REVIEW.md).
 
 ## Problem
 
@@ -19,7 +19,7 @@ In `2026-12-18-home-for-the-holidays-fno.json`, out of 324,158 positions:
 
 The second figure is an upper limit: some of those pilots will have reconnected under the same callsign.
 
-## Proposed change
+## Change
 
 Write the callsign on a position only when it differs from the one in `pilots`:
 
@@ -38,8 +38,8 @@ Write the callsign on a position only when it differs from the one in `pilots`:
 2. In `pilots_to_optimized_feature_collection`, keep the entry returned by `or_insert_with` and compare:
 
    ```rust
-   let pilot_static = pilots_static.entry(cid_str).or_insert_with(/* unchanged */);
-   let callsign = (pilot_static.callsign != pilot.callsign).then(|| pilot.callsign.clone());
+   let known = pilots_static.entry(cid_str).or_insert_with(/* unchanged */);
+   let callsign = (known.callsign != pilot.callsign).then(|| pilot.callsign.clone());
    ```
 
 3. In the frontend's `normalizeOptimizedFormat` (`src/utils/captures.ts`), prefer that field, then the existing lookup, then `pilots`. Keep the lookup, since captures already published need it.
