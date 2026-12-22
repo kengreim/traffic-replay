@@ -17,6 +17,7 @@ interface TrafficState {
   setTimestamps: (timestamps: string[]) => void;
   clearTraffic: () => void;
   setSliderIndex: (index: number) => void;
+  stepSlider: (step: 1 | -1) => void;
 }
 
 interface RouteFilterState {
@@ -47,6 +48,7 @@ interface PlaybackState {
   isPlaying: boolean;
   playbackSpeed: number;
   togglePlayback: () => void;
+  advancePlayback: () => void;
   setPlaybackSpeed: (speed: number) => void;
   stopPlayback: () => void;
 }
@@ -106,7 +108,10 @@ const sameRouteFilter = (
   b: { arrival: string; departure: string },
 ) => a.arrival === b.arrival && a.departure === b.departure;
 
-export const useStore = create<StoreState>()((set) => ({
+export const isAtEnd = (state: Pick<TrafficState, "sliderIndex" | "timestamps">) =>
+  state.sliderIndex >= state.timestamps.length - 1;
+
+export const useStore = create<StoreState>()((set, get) => ({
   // Viewport state
   viewport: DEFAULT_VIEWPORT,
   setViewport: (viewport: MapViewState) => set({ viewport }),
@@ -119,6 +124,10 @@ export const useStore = create<StoreState>()((set) => ({
   setTimestamps: (timestamps: string[]) => set({ timestamps }),
   clearTraffic: () => set({ trafficData: {}, timestamps: [], sliderIndex: 0, isPlaying: false }),
   setSliderIndex: (sliderIndex: number) => set({ sliderIndex }),
+  stepSlider: (step: 1 | -1) =>
+    set((state: StoreState) => ({
+      sliderIndex: Math.max(0, Math.min(state.sliderIndex + step, state.timestamps.length - 1)),
+    })),
 
   // Route filter state
   routeFilters: [],
@@ -155,7 +164,16 @@ export const useStore = create<StoreState>()((set) => ({
   // Playback state
   isPlaying: false,
   playbackSpeed: 1,
-  togglePlayback: () => set((state: StoreState) => ({ isPlaying: !state.isPlaying })),
+  // Playing from the last frame starts over
+  togglePlayback: () =>
+    set((state: StoreState) => ({
+      isPlaying: !state.isPlaying,
+      sliderIndex: !state.isPlaying && isAtEnd(state) ? 0 : state.sliderIndex,
+    })),
+  advancePlayback: () => {
+    get().stepSlider(1);
+    if (isAtEnd(get())) set({ isPlaying: false });
+  },
   stopPlayback: () => set({ isPlaying: false }),
   setPlaybackSpeed: (playbackSpeed: number) => set({ playbackSpeed }),
 

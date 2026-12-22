@@ -1,8 +1,8 @@
 import { Pause, Play, StepBack, StepForward } from "lucide-react";
 import { Slider } from "radix-ui";
 import { useNavigate } from "@tanstack/react-router";
-import { useStore } from "../store";
-import { useEffect, useMemo, useRef, useCallback } from "react";
+import { isAtEnd, useStore } from "../store";
+import { useEffect, useMemo, useRef } from "react";
 import { findEventByUrl, formatPartWindow, getSlugFromEventUrl } from "../utils/events";
 
 export function PlaybackBar() {
@@ -15,6 +15,9 @@ export function PlaybackBar() {
     togglePlayback,
     playbackSpeed,
     setPlaybackSpeed,
+    stepSlider,
+    advancePlayback,
+    stopPlayback,
     eventsMetadata,
     currentEventUrl,
   } = useStore();
@@ -25,24 +28,19 @@ export function PlaybackBar() {
     [eventsMetadata, currentEventUrl],
   );
 
-  const playIntervalRef = useRef<number | null>(null);
   const pointerDownSuspendedPlay = useRef(false);
 
-  const incrementTimeSlider = useCallback(() => {
-    if (timestamps.length === 0) return false;
+  const step = (direction: 1 | -1) => {
+    stopPlayback();
+    stepSlider(direction);
+  };
 
-    const nextIndex = Math.min(sliderIndex + 1, timestamps.length - 1);
-    setSliderIndex(nextIndex);
-    return nextIndex < timestamps.length - 1;
-  }, [timestamps.length, sliderIndex, setSliderIndex]);
-
-  const decrementTimeSlider = useCallback(() => {
-    if (timestamps.length === 0) return false;
-
-    const nextIndex = Math.max(sliderIndex - 1, 0);
-    setSliderIndex(nextIndex);
-    return nextIndex > 0;
-  }, [timestamps.length, sliderIndex, setSliderIndex]);
+  const resumeAfterDrag = () => {
+    if (!pointerDownSuspendedPlay.current) return;
+    pointerDownSuspendedPlay.current = false;
+    // Dragging to the end shouldn't start over
+    if (!isAtEnd(useStore.getState())) togglePlayback();
+  };
 
   const timestampString = useMemo(() => {
     if (timestamps !== undefined && sliderIndex !== undefined && timestamps.length > 0) {
@@ -54,24 +52,10 @@ export function PlaybackBar() {
   }, [timestamps, sliderIndex]);
 
   useEffect(() => {
-    if (isPlaying) {
-      playIntervalRef.current = window.setInterval(() => {
-        const hasMore = incrementTimeSlider();
-        if (!hasMore) {
-          togglePlayback();
-        }
-      }, 1000 / playbackSpeed);
-    } else if (playIntervalRef.current !== null) {
-      window.clearInterval(playIntervalRef.current);
-      playIntervalRef.current = null;
-    }
-
-    return () => {
-      if (playIntervalRef.current !== null) {
-        window.clearInterval(playIntervalRef.current);
-      }
-    };
-  }, [isPlaying, playbackSpeed, incrementTimeSlider, togglePlayback]);
+    if (!isPlaying) return;
+    const interval = window.setInterval(advancePlayback, 1000 / playbackSpeed);
+    return () => window.clearInterval(interval);
+  }, [isPlaying, playbackSpeed, advancePlayback]);
 
   return (
     <div className="absolute bottom-5 z-20 w-full p-5">
@@ -79,41 +63,20 @@ export function PlaybackBar() {
         <div className="flex items-end rounded bg-neutral-50/90 px-5 py-2 shadow">
           <div className="flex flex-col items-center">
             <div className="flex">
-              <StepBack
-                className="cursor-pointer hover:scale-105"
-                onClick={() => {
-                  if (isPlaying) {
-                    togglePlayback();
-                  }
-                  decrementTimeSlider();
-                }}
-              />
+              <StepBack className="cursor-pointer hover:scale-105" onClick={() => step(-1)} />
               {isPlaying ? (
                 <Pause className="cursor-pointer hover:scale-105" onClick={togglePlayback} />
               ) : (
                 <Play className="cursor-pointer hover:scale-105" onClick={togglePlayback} />
               )}
-              <StepForward
-                className="cursor-pointer hover:scale-105"
-                onClick={() => {
-                  if (isPlaying) {
-                    togglePlayback();
-                  }
-                  incrementTimeSlider();
-                }}
-              />
+              <StepForward className="cursor-pointer hover:scale-105" onClick={() => step(1)} />
             </div>
             <div className="mt-2">
               <select
                 id="playback-speed"
                 value={playbackSpeed}
-                onChange={(e) => {
-                  setPlaybackSpeed(Number(e.target.value));
-                  if (isPlaying) {
-                    togglePlayback();
-                    setTimeout(() => togglePlayback(), 0);
-                  }
-                }}
+                aria-label="Playback speed"
+                onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
                 className="rounded border border-gray-300 px-2 py-1 text-sm"
               >
                 <option value={1}>1x</option>
@@ -162,19 +125,16 @@ export function PlaybackBar() {
                     pointerDownSuspendedPlay.current = true;
                   }
                 }}
-                onPointerUp={() => {
-                  if (pointerDownSuspendedPlay.current) {
-                    togglePlayback();
-                    pointerDownSuspendedPlay.current = false;
-                  }
-                }}
+                onPointerUp={resumeAfterDrag}
+                onPointerCancel={resumeAfterDrag}
               >
                 <Slider.Track className="relative h-[3px] grow rounded-full bg-neutral-300">
                   <Slider.Range className="absolute h-full rounded-full bg-slate-700" />
                 </Slider.Track>
                 <Slider.Thumb
                   className="block size-5 rounded-[10px] bg-white shadow-[0_2px_10px] shadow-black transition-colors hover:bg-sky-600 focus:bg-sky-600 focus:shadow-[0_0_0_5px] focus:shadow-black focus:outline-none"
-                  aria-label="Volume"
+                  aria-label="Playback time"
+                  aria-valuetext={timestampString}
                 >
                   <div className="relative -top-8 -left-6 font-mono">{timestampString}</div>
                 </Slider.Thumb>
