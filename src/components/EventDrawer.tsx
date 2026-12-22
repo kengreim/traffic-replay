@@ -37,9 +37,21 @@ function getSortValue(event: EventConfig, field: SortField): string {
   }
 }
 
-function SortIcon({ field, sortField, sortDirection }: { field: SortField; sortField: SortField; sortDirection: SortDirection }) {
+function SortIcon({
+  field,
+  sortField,
+  sortDirection,
+}: {
+  field: SortField;
+  sortField: SortField;
+  sortDirection: SortDirection;
+}) {
   if (field !== sortField) return null;
-  return sortDirection === "asc" ? <ChevronUp size={14} className="inline" /> : <ChevronDown size={14} className="inline" />;
+  return sortDirection === "asc" ? (
+    <ChevronUp size={14} className="inline" />
+  ) : (
+    <ChevronDown size={14} className="inline" />
+  );
 }
 
 export function EventDrawer() {
@@ -84,7 +96,8 @@ export function EventDrawer() {
 
   if (!isEventDrawerOpen) return null;
 
-  const thClass = "px-4 py-2 text-left text-sm font-semibold text-slate-300 cursor-pointer select-none hover:text-white";
+  const thClass =
+    "px-4 py-2 text-left text-sm font-semibold text-slate-300 cursor-pointer select-none hover:text-white";
   const tdClass = "px-4 py-2 text-sm text-slate-200";
 
   return (
@@ -115,10 +128,12 @@ export function EventDrawer() {
                 Name <SortIcon field="name" sortField={sortField} sortDirection={sortDirection} />
               </th>
               <th className={thClass} onClick={() => handleSort("artccs")}>
-                ARTCCs <SortIcon field="artccs" sortField={sortField} sortDirection={sortDirection} />
+                ARTCCs{" "}
+                <SortIcon field="artccs" sortField={sortField} sortDirection={sortDirection} />
               </th>
               <th className={thClass} onClick={() => handleSort("airports")}>
-                Airports <SortIcon field="airports" sortField={sortField} sortDirection={sortDirection} />
+                Airports{" "}
+                <SortIcon field="airports" sortField={sortField} sortDirection={sortDirection} />
               </th>
               <th className={thClass} onClick={() => handleSort("start")}>
                 Start <SortIcon field="start" sortField={sortField} sortDirection={sortDirection} />
@@ -143,9 +158,7 @@ export function EventDrawer() {
                   <td className={tdClass}>
                     {item.event.name}
                     {item.parts && item.parts.length > 1 && (
-                      <span
-                        className="ml-2 rounded bg-slate-700 px-1.5 py-0.5 text-xs text-slate-300"
-                      >
+                      <span className="ml-2 rounded bg-slate-700 px-1.5 py-0.5 text-xs text-slate-300">
                         {item.parts.length} parts
                       </span>
                     )}

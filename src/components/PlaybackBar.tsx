@@ -149,7 +149,7 @@ export function PlaybackBar() {
           <div className="mb-5 ml-6 grow">
             <form className="px-4">
               <Slider.Root
-                className="relative flex h-5 w-full touch-none select-none items-center pt-7"
+                className="relative flex h-5 w-full touch-none items-center pt-7 select-none"
                 defaultValue={[0]}
                 min={0}
                 max={timestamps.length - 1}
@@ -176,7 +176,7 @@ export function PlaybackBar() {
                   className="block size-5 rounded-[10px] bg-white shadow-[0_2px_10px] shadow-black transition-colors hover:bg-sky-600 focus:bg-sky-600 focus:shadow-[0_0_0_5px] focus:shadow-black focus:outline-none"
                   aria-label="Volume"
                 >
-                  <div className="relative -left-6 -top-8 font-mono">{timestampString}</div>
+                  <div className="relative -top-8 -left-6 font-mono">{timestampString}</div>
                 </Slider.Thumb>
               </Slider.Root>
             </form>

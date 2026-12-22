@@ -1,6 +1,6 @@
 {
   "printWidth": 100,
-  "tailwindStylesheet": "./source/styles.css",
+  "tailwindStylesheet": "./src/styles.css",
   "tailwindFunctions": [
     "clsx"
   ],

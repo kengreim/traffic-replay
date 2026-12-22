@@ -202,7 +202,14 @@ function App() {
       for (const feature of currentData.features) {
         const data = feature.properties?.data;
         if (!data?.callsign) continue;
-        if (!matchesRouteFilters(data.flight_plan ? { departure: data.flight_plan.departure, arrival: data.flight_plan.arrival } : null)) continue;
+        if (
+          !matchesRouteFilters(
+            data.flight_plan
+              ? { departure: data.flight_plan.departure, arrival: data.flight_plan.arrival }
+              : null,
+          )
+        )
+          continue;
         visibleKeys.add(`${data.cid}-${data.callsign}`);
       }
     }
@@ -225,7 +232,15 @@ function App() {
       }
     }
     return result;
-  }, [sliderIndex, timestamps, trafficData, historyTrails, currentData, showDisconnected, routeFilters]);
+  }, [
+    sliderIndex,
+    timestamps,
+    trafficData,
+    historyTrails,
+    currentData,
+    showDisconnected,
+    routeFilters,
+  ]);
 
   const layers = [
     new PathLayer({
@@ -327,7 +342,7 @@ function App() {
   ];
 
   return (
-    <div className="min-w-dvw font-manrope flex h-dvh">
+    <div className="flex h-dvh min-w-dvw font-manrope">
       <Sidebar />
       <div style={{ flex: 1, position: "relative" }}>
         <DeckGL initialViewState={viewport} controller={true} layers={layers}>

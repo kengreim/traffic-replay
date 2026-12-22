@@ -274,7 +274,7 @@ export function Sidebar() {
                   <PlusIcon />
                 </button>
               </form>
-              <div className="text-sm italic text-neutral-300">
+              <div className="text-sm text-neutral-300 italic">
                 Use * as a wildcard for any airport
               </div>
               <div className="mt-4 flex flex-col space-y-2">
